@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentEscrow Pay — Job detail</title>
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script src="lib.js"></script>
+</head>
+<body>
+<header>
+  <h1 id="title">Job detail</h1>
+  <p>The full on-chain record of one escrow job, including its event timeline.</p>
+  <nav>
+    <a href="index.html">Jobs</a>
+    <a href="create.html">Create job</a>
+    <a href="registry.html">Payee registry</a>
+  </nav>
+</header>
+<main>
+  <div class="card" id="detail"><span class="muted">Loading…</span></div>
+  <div class="card">
+    <h2>Timeline (from escrow events)</h2>
+    <ul class="timeline" id="timeline"><li class="muted">Loading events…</li></ul>
+  </div>
+</main>
+<footer>Events are read with eth_getLogs in 1,000-block chunks — the Aevum RPC limit.</footer>
+<script>
+const { CFG, STATUS } = AE;
+const id = Number(new URLSearchParams(location.search).get("id"));
+document.getElementById("title").textContent = `Job #${id}`;
+
+function describe(ev) {
+  switch (ev.kind) {
+    case "JobCreated": return `Job created and funded — ${AE.fmtTusd8(ev.amount)} locked via ${ev.method}.`;
+    case "DeliverableSubmitted": return `Deliverable submitted — hash <span class="mono">${ev.deliverableHash}</span>${ev.uri ? ` · <span class="mono">${ev.uri}</span>` : ""}`;
+    case "JobReleased": return `Released to the payee — ${AE.fmtTusd8(ev.amount)} (${ev.reason}).`;
+    case "JobRefunded": return `Refunded to the payer — ${AE.fmtTusd8(ev.amount)} (${ev.reason}).`;
+    case "DisputeOpened": return `Dispute opened by the payer — funds frozen.`;
+    case "DisputeResolved": return `Dispute resolved — ${ev.releasedToPayee ? "released to the payee" : "refunded to the payer"}.`;
+    default: return ev.kind;
+  }
+}
+
+async function load() {
+  const detail = document.getElementById("detail");
+  try {
+    const j = await AE.getJob(id);
+    if (j.status === 0) { detail.innerHTML = `<span class="error">Job #${id} does not exist.</span>`; return; }
+    const [payerName, payeeName] = await Promise.all([AE.nameOf(j.payer), AE.nameOf(j.payee)]);
+    detail.innerHTML = `
+      <h2>Job #${j.id} — <span class="chip ${STATUS[j.status]}">${STATUS[j.status]}</span></h2>
+      <table>
+        <tr><th>Payer</th><td class="mono"><a href="${AE.explorerAddr(j.payer)}">${j.payer}</a>${payerName ? ` (${payerName})` : ""}</td></tr>
+        <tr><th>Payee</th><td class="mono"><a href="${AE.explorerAddr(j.payee)}">${j.payee}</a>${payeeName ? ` (${payeeName})` : ""}</td></tr>
+        <tr><th>Amount</th><td>${AE.fmtTusd8(j.amount)}</td></tr>
+        <tr><th>Created</th><td>${AE.fmtTime(j.createdAt)}</td></tr>
+        <tr><th>Delivery deadline</th><td>${AE.fmtTime(j.deliveryDeadline)}</td></tr>
+        <tr><th>Delivered at</th><td>${AE.fmtTime(j.deliveredAt)}</td></tr>
+        <tr><th>Dispute window</th><td>${j.disputeWindow} seconds after delivery</td></tr>
+        <tr><th>Spec hash</th><td class="mono">${j.specHash}</td></tr>
+        <tr><th>Deliverable hash</th><td class="mono">${j.deliverableHash === "0x" + "0".repeat(64) ? "— (not delivered yet)" : j.deliverableHash}</td></tr>
+      </table>`;
+  } catch (e) {
+    detail.innerHTML = `<span class="error">Could not load job: ${e.message}</span>`;
+  }
+  try {
+    const jobTopic = "0x" + BigInt(id).toString(16).padStart(64, "0");
+    const logs = await AE.getLogsChunked({ address: CFG.escrowAddress, topics: [null, jobTopic], want: 50 });
+    const events = logs.map(AE.decodeJobEvent).filter((e) => e.jobId === id);
+    document.getElementById("timeline").innerHTML = events.length
+      ? events.map((e) => `<li><strong>${e.kind}</strong> · block ${e.blockNumber} · <a href="${AE.explorerTx(e.txHash)}">tx</a><br>${describe(e)}</li>`).join("")
+      : `<li class="muted">No events found in the scanned range.</li>`;
+  } catch (e) {
+    document.getElementById("timeline").innerHTML = `<li class="error">Could not load events: ${e.message}</li>`;
+  }
+}
+if (id >= 1) load(); else document.getElementById("detail").innerHTML = `<span class="error">Missing ?id= parameter.</span>`;
+</script>
+</body>
+</html>

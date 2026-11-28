@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentEscrow Pay — Payee registry</title>
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script src="lib.js"></script>
+</head>
+<body>
+<header>
+  <h1>Payee registry</h1>
+  <p>Confirmation of Payee: resolve a human-readable name to the exact address you are about to pay — before any signature.</p>
+  <nav>
+    <a href="index.html">Jobs</a>
+    <a href="create.html">Create job</a>
+    <a href="registry.html" class="active">Payee registry</a>
+  </nav>
+</header>
+<main>
+  <div class="card">
+    <h2>Look up a name</h2>
+    <label for="name">Payee name (e.g. worker-agent)</label>
+    <input id="name" placeholder="worker-agent" autocomplete="off">
+    <button id="lookupName">Resolve name</button>
+    <div id="nameResult"></div>
+  </div>
+  <div class="card">
+    <h2>Look up an address</h2>
+    <label for="addr">Address (0x…)</label>
+    <input id="addr" placeholder="0x…" autocomplete="off">
+    <button id="lookupAddr">Find name</button>
+    <div id="addrResult"></div>
+  </div>
+  <div class="card">
+    <h2>Why a registry of our own?</h2>
+    <p class="muted">QDay's ERC-8004 registry is still in internal testing and is not open for this
+    challenge, so — exactly as the official starter kit instructs — the name → address mapping lives in
+    our own PayeeRegistry contract. Registration is first-come-first-served, one name per address, and a
+    name can be released by its owner.</p>
+  </div>
+</main>
+<footer>Registry <span class="mono" id="registry"></span></footer>
+<script>
+document.getElementById("registry").textContent = AE.CFG.registryAddress;
+document.getElementById("lookupName").onclick = async () => {
+  const name = document.getElementById("name").value.trim();
+  const out = document.getElementById("nameResult");
+  if (!name) return;
+  out.innerHTML = `<p class="muted">Resolving…</p>`;
+  try {
+    const { payee, registered } = await AE.confirmationOfPayee(name);
+    if (!registered) {
+      out.innerHTML = `<p class="error">"${name}" is not registered — do not pay anyone under this name.</p>`;
+      return;
+    }
+    const bal = await AE.tusd8Balance(payee);
+    out.innerHTML = `<p class="ok">You are paying <strong>${name}</strong> at
+      <span class="mono"><a href="${AE.explorerAddr(payee)}">${payee}</a></span><br>
+      Current tUSD8 balance of that address: ${AE.fmtTusd8(bal)}</p>`;
+  } catch (e) {
+    out.innerHTML = `<p class="error">${e.message}</p>`;
+  }
+};
+document.getElementById("lookupAddr").onclick = async () => {
+  const addr = document.getElementById("addr").value.trim();
+  const out = document.getElementById("addrResult");
+  if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) { out.innerHTML = `<p class="error">That does not look like an address.</p>`; return; }
+  out.innerHTML = `<p class="muted">Looking up…</p>`;
+  try {
+    const name = await AE.nameOf(addr);
+    out.innerHTML = name
+      ? `<p class="ok"><span class="mono">${addr}</span> is registered as <strong>${name}</strong>.</p>`
+      : `<p class="error">No name registered for <span class="mono">${addr}</span>.</p>`;
+  } catch (e) {
+    out.innerHTML = `<p class="error">${e.message}</p>`;
+  }
+};
+</script>
+</body>
+</html>
