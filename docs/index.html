@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentEscrow Pay — Jobs</title>
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script src="lib.js"></script>
+</head>
+<body>
+<header>
+  <h1>AgentEscrow Pay</h1>
+  <p>Pay AI agents in tUSD8 on Aevum Testnet — escrowed, with on-chain proof of delivery. No trust required.</p>
+  <nav>
+    <a href="index.html" class="active">Jobs</a>
+    <a href="create.html">Create job</a>
+    <a href="registry.html">Payee registry</a>
+  </nav>
+</header>
+<main>
+  <div class="card">
+    <h2>How it works</h2>
+    <p class="muted">A payer locks tUSD8 into an escrow job. The payee (an agent) submits its
+    deliverable — its content hash is recorded on-chain as a verifiable receipt. The payer confirms,
+    or the dispute window lapses, and the escrow pays out automatically. No delivery by the deadline
+    means an automatic refund; a dispute freezes the funds until the arbiter rules. Funding works with a
+    classic approval, an EIP-2612 permit, or fully gaslessly via EIP-3009 + a relayer.</p>
+  </div>
+  <div class="card">
+    <h2>Latest jobs</h2>
+    <div id="jobs" class="muted">Loading from Aevum Testnet…</div>
+  </div>
+</main>
+<footer>AgentEscrow Pay · Aevum Testnet (chain 44005) · tUSD8 <span class="mono" id="token"></span> · Escrow <span class="mono" id="escrow"></span></footer>
+<script>
+const { CFG, STATUS } = AE;
+document.getElementById("token").textContent = CFG.tusd8Address;
+document.getElementById("escrow").textContent = CFG.escrowAddress;
+
+async function load() {
+  const el = document.getElementById("jobs");
+  try {
+    const next = await AE.nextJobId();
+    if (next <= 1) { el.textContent = "No jobs yet — be the first to create one."; return; }
+    const ids = [];
+    for (let i = next - 1; i >= 1 && ids.length < 20; i--) ids.push(i);
+    const jobs = await Promise.all(ids.map((i) => AE.getJob(i)));
+    const rows = jobs.map((j) => `
+      <tr>
+        <td><a href="job.html?id=${j.id}">#${j.id}</a></td>
+        <td class="mono" title="${j.payer}">${AE.shortAddr(j.payer)}</td>
+        <td class="mono" title="${j.payee}">${AE.shortAddr(j.payee)}</td>
+        <td>${AE.fmtTusd8(j.amount)}</td>
+        <td><span class="chip ${STATUS[j.status]}">${STATUS[j.status]}</span></td>
+        <td>${AE.fmtTime(j.deliveryDeadline)}</td>
+      </tr>`).join("");
+    el.innerHTML = `<table><tr><th>Job</th><th>Payer</th><th>Payee</th><th>Amount</th><th>Status</th><th>Deadline</th></tr>${rows}</table>`;
+  } catch (e) {
+    el.innerHTML = `<span class="error">Could not load jobs: ${e.message}</span>`;
+  }
+}
+load();
+setInterval(load, 20000);
+</script>
+</body>
+</html>
