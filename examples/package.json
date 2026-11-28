@@ -1,0 +1,11 @@
+{
+  "name": "agentescrow-pay-examples",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Agent demo scripts for AgentEscrow Pay (Aevum Testnet, chain 44005).",
+  "license": "MIT",
+  "dependencies": {
+    "viem": "^2.58.8"
+  }
+}

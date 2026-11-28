@@ -1,0 +1,39 @@
+(node:6325) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+AgentEscrow Pay demo — network=anvil chain=44005 rpc=http://127.0.0.1:8545
+  payer/orderer : 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+  worker/payee  : 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+  relayer       : 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+  token         : 0x5FbDB2315678afecb367f032d93F642f64180aa3
+  registry      : 0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512
+  escrow        : 0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0
+  [anvil] minted 100 mock tUSD8 to payer: 0x5111f030dd4d4db62c90265b46d06ba55b4cb49187dea63791f5386a845e5b8a
+Step 0a: worker already registered as "worker-agent"
+Step 0b: Confirmation of Payee — "worker-agent" resolves to 0x70997970C51812dc3A010C7d01b50e0d17dc79C8 (registered: true)
+
+Scenario A — gasless job: payer signs, relayer submits, worker delivers, payer confirms
+  [before A] payer 197.5 tUSD8 · worker 2.5 tUSD8 · escrow holds 0 tUSD8
+  A1: relayer created job #4 gaslessly (payer sent no tx) — tx 0xe9df0984f4a93fb086c95f47ed779abaa4881bc993f21ddf5110a30abe4e4618
+  [after A1] payer 195 tUSD8 · worker 2.5 tUSD8 · escrow holds 2.5 tUSD8
+  A2: worker submitted deliverable (hash 0x42e393600ba3db56…) — tx 0xc0b58dd91317d72cb1c70286d6b6eb8c65c80d7f31d617a2fbc5d121387276c5
+  A3: payer confirmed — escrow released 2.5 tUSD8 to the worker — tx 0xbe4493629c3b15f3fe4cb6614eaac5577b2b509f6e0a4c8270c1d69941e56add
+  [after A3] payer 195 tUSD8 · worker 5 tUSD8 · escrow holds 0 tUSD8
+
+Scenario B — expired job: no delivery, deadline passes, anyone triggers the refund
+  [before B] payer 195 tUSD8 · worker 5 tUSD8 · escrow holds 0 tUSD8
+  B0: payer approved escrow — tx 0x3ab9d5bec0d4fdaebf6a9954d9e5a676806a2c23835d5d8f47e0c559a9878299
+  B1: job #5 funded with a 25-second delivery deadline — tx 0xd324f47d7a41c7c543a82829955558823579526224874a9844c6d8f2d478c094
+  B2: waiting for the deadline to pass…
+  B3: relayer triggered refundExpired — payer refunded in full — tx 0xe76291df806ce3665a1983f3bffbcf06ffe690526225a3817312a20a074e7883
+  [after B3] payer 195 tUSD8 · worker 5 tUSD8 · escrow holds 0 tUSD8
+
+Scenario C — dispute: worker delivers, payer disputes, arbiter refunds the payer
+  [before C] payer 195 tUSD8 · worker 5 tUSD8 · escrow holds 0 tUSD8
+  C1: job #6 funded via EIP-2612 permit (relayer-submitted) — tx 0x327a9faab1b6638fca60068623fa566f3d1a0d0775074f2122db3805f404515a
+  C2: worker delivered — tx 0x2f9d714c764708a8b07ba7b975e6c4382020d5f7c81370a07cc101db0e1c0525
+  C3: payer disputed inside the window — funds frozen — tx 0x1576c3d53d10e0bf988a928d5b88a5bd4a8932d53aeae65d132fe8cb9dda7268
+      job status now: Disputed
+  C4: arbiter ruled for the payer — refund issued — tx 0xbc40069d07589ea6962dc9bd2717495a3505e21a2fd5f0ca4fb70e0b45523777
+  [after C4] payer 195 tUSD8 · worker 5 tUSD8 · escrow holds 0 tUSD8
+
+Demo scenario complete: happy path (gasless), expiry refund, and dispute refund all executed.

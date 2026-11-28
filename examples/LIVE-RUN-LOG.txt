@@ -1,0 +1,36 @@
+AgentEscrow Pay demo — network=aevum chain=44005 rpc=https://rpc-test.qday.info
+  payer/orderer : 0xa5c6aF08F3e1f37B2f60328e6e6040aA4821fed7
+  worker/payee  : 0x27aEF340862138CA147B54E74081E04579B5E707
+  relayer       : 0x765c642e427E2D3ecD9F61E0254e39a9ec8eEB1d
+  token         : 0x456569838f1d43009A91ebA4263147Afd7233483
+  registry      : 0x695F62A1d673D2f800f2247DC8E8b4a6fa6066fF
+  escrow        : 0x09301b74E425037CC2AC1bF134612e0fEC2e6dd2
+Step 0a: worker registered name "worker-agent" — tx 0x3ff8af5acc9781988931ac6dd6ca995670d6f333f81c441b70c9d02c708444f5
+Step 0b: Confirmation of Payee — "worker-agent" resolves to 0x27aEF340862138CA147B54E74081E04579B5E707 (registered: true)
+
+Scenario A — gasless job: payer signs, relayer submits, worker delivers, payer confirms
+  [before A] payer 5 tUSD8 · worker 0 tUSD8 · escrow holds 0 tUSD8
+  A1: relayer created job #1 gaslessly (payer sent no tx) — tx 0x90a5d8e0b734b5a64706ba95a4840b576283a9c85943004d060b180bc1d797b8
+  [after A1] payer 2.5 tUSD8 · worker 0 tUSD8 · escrow holds 2.5 tUSD8
+  A2: worker submitted deliverable (hash 0x42e393600ba3db56…) — tx 0x5ea5243b8c5370eef8bc956d7f45e6fbdd8a660564b09f877c33583ce4cb9705
+  A3: payer confirmed — escrow released 2.5 tUSD8 to the worker — tx 0x66bd0e01b37352beea9f3c7fc0d780159f24afe0e4877778770bb361618912d7
+  [after A3] payer 2.5 tUSD8 · worker 2.5 tUSD8 · escrow holds 0 tUSD8
+
+Scenario B — expired job: no delivery, deadline passes, anyone triggers the refund
+  [before B] payer 2.5 tUSD8 · worker 2.5 tUSD8 · escrow holds 0 tUSD8
+  B0: payer approved escrow — tx 0x309d9c67d92fb0a1ffc1975f4e79c022db7a1ee529b7fc1b6f6d4f75344d446a
+  B1: job #2 funded with a 25-second delivery deadline — tx 0xa81945a965cb7a8362a5b6bf8dd396221216047ae167a2f1f741d99f63e04837
+  B2: waiting for the deadline to pass…
+  B3: relayer triggered refundExpired — payer refunded in full — tx 0xc0f46d36cab2ecd2dce8e5e9fa685a3ee69c8115da63c41eff3f10d87459275a
+  [after B3] payer 2.5 tUSD8 · worker 2.5 tUSD8 · escrow holds 0 tUSD8
+
+Scenario C — dispute: worker delivers, payer disputes, arbiter refunds the payer
+  [before C] payer 2.5 tUSD8 · worker 2.5 tUSD8 · escrow holds 0 tUSD8
+  C1: job #3 funded via EIP-2612 permit (relayer-submitted) — tx 0x4d914fde6615adc70b325a96368245e5740edf3acdf6460873e41a64c3c4c303
+  C2: worker delivered — tx 0x5edd1afd5bd07c18c5465ba82916447b7465dba301a24a58b042222a04f818db
+  C3: payer disputed inside the window — funds frozen — tx 0x2f2584cf95256534e8f8b45fe5402a072c946518056ed1b5911ede774917f4ec
+      job status now: Disputed
+  C4: arbiter ruled for the payer — refund issued — tx 0xdd5192958bd7d559e72d8583f415a9011fbb4dd1399d5ca5b75a8ff176226b01
+  [after C4] payer 2.5 tUSD8 · worker 2.5 tUSD8 · escrow holds 0 tUSD8
+
+Demo scenario complete: happy path (gasless), expiry refund, and dispute refund all executed.
